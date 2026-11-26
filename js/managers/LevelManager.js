@@ -52,44 +52,64 @@ export const LevelManager = {
 
 	updateEnvironmentColor: function() {
 		const aviator = document.querySelector('.aviator');
-		const { scene, ambientLight, hemisphereLight, sky, rain } = this.context;
+		const { scene, ambientLight, hemisphereLight, shadowLight, rimLight, sky, rain } = this.context;
 		
 		if (GameState.currentLevel === 1) { // Día Claro
 			aviator.style.background = 'linear-gradient(#3279a8, #7bc5ed)';
 			scene.fog.color.setHex(0x7bc5ed);
-			ambientLight.color.setHex(0xffffff);
-			ambientLight.intensity = 0.5;
-			hemisphereLight.intensity = 0.9;
+			ambientLight.color.setHex(0xfff4e6);
+			ambientLight.intensity = 1.2;
+			hemisphereLight.color.setHex(0x9ed8ff);
+			hemisphereLight.intensity = 2.0;
+			if (shadowLight) { shadowLight.color.setHex(0xffeedd); shadowLight.intensity = 4.2; }
+			if (rimLight) { rimLight.color.setHex(0xaad4ff); rimLight.intensity = 1.3; }
+			if (sky && sky.stars) sky.stars.visible = false;
 			if (HUD.updateMiniPlaneBgColor) HUD.updateMiniPlaneBgColor(0x3279a8);
 		} 
 		else if (GameState.currentLevel === 2) { // Atardecer
-			aviator.style.background = 'linear-gradient(#e44d2e, #f2a878)';
+			aviator.style.background = 'linear-gradient(#c93b2b, #f2a878)';
 			scene.fog.color.setHex(0xf2a878);
 			ambientLight.color.setHex(0xdc8874);
-			ambientLight.intensity = 0.8;
-			hemisphereLight.intensity = 0.6;
+			ambientLight.intensity = 1.0;
+			hemisphereLight.color.setHex(0xff9966);
+			hemisphereLight.intensity = 1.5;
+			if (shadowLight) { shadowLight.color.setHex(0xffaa66); shadowLight.intensity = 4.5; }
+			if (rimLight) { rimLight.color.setHex(0xff7744); rimLight.intensity = 1.6; }
+			if (sky && sky.stars) sky.stars.visible = false;
 		} 
 		else if (GameState.currentLevel === 3) { // Noche Oscura
 			aviator.style.background = 'linear-gradient(#05182e, #143759)'; // Azul más profundo y notorio
 			scene.fog.color.setHex(0x143759);
-			ambientLight.color.setHex(0x555577);
-			ambientLight.intensity = 0.3;
-			hemisphereLight.intensity = 0.3;
+			ambientLight.color.setHex(0x556699);
+			ambientLight.intensity = 0.65;
+			hemisphereLight.color.setHex(0x335588);
+			hemisphereLight.intensity = 0.85;
+			if (shadowLight) { shadowLight.color.setHex(0x99bbff); shadowLight.intensity = 2.5; }
+			if (rimLight) { rimLight.color.setHex(0x6699ff); rimLight.intensity = 1.5; }
+			if (sky && sky.stars) sky.stars.visible = true;
 			if (HUD.updateMiniPlaneBgColor) HUD.updateMiniPlaneBgColor(0x05182e);
 		} 
 		else if (GameState.currentLevel === 4) { // Tormenta
-			aviator.style.background = 'linear-gradient(#111111, #333333)';
-			scene.fog.color.setHex(0x222222);
-			ambientLight.color.setHex(0x444455);
-			ambientLight.intensity = 0.2;
-			hemisphereLight.intensity = 0.2;
+			aviator.style.background = 'linear-gradient(#0d1117, #2c3540)';
+			scene.fog.color.setHex(0x222a33);
+			ambientLight.color.setHex(0x445566);
+			ambientLight.intensity = 0.55;
+			hemisphereLight.color.setHex(0x445566);
+			hemisphereLight.intensity = 0.7;
+			if (shadowLight) { shadowLight.color.setHex(0xbbccdd); shadowLight.intensity = 2.2; }
+			if (rimLight) { rimLight.color.setHex(0x88aacc); rimLight.intensity = 1.2; }
+			if (sky && sky.stars) sky.stars.visible = false;
 		}
 		else if (GameState.currentLevel === 5) { // Boss Noche Sangrienta
 			aviator.style.background = 'linear-gradient(#330000, #110000)';
 			scene.fog.color.setHex(0x330000);
 			ambientLight.color.setHex(0xff3333);
-			ambientLight.intensity = 0.5;
-			hemisphereLight.intensity = 0.2;
+			ambientLight.intensity = 0.85;
+			hemisphereLight.color.setHex(0x991111);
+			hemisphereLight.intensity = 0.75;
+			if (shadowLight) { shadowLight.color.setHex(0xff6655); shadowLight.intensity = 3.2; }
+			if (rimLight) { rimLight.color.setHex(0xff2222); rimLight.intensity = 1.8; }
+			if (sky && sky.stars) sky.stars.visible = true;
 			if (HUD.updateMiniPlaneBgColor) HUD.updateMiniPlaneBgColor(0x110000);
 		}
 
@@ -164,7 +184,7 @@ export const LevelManager = {
 		const { victoryScene, airplane, mothership, enemyManager, weaponManager, camera, scene, bgBattle } = this.context;
 		
 		if (victoryScene) {
-			victoryScene.activate();
+			document.body.classList.remove('playing');
 			
 			GameState.gameSpeed = 0;
 			GameState.targetGameSpeed = 0;
@@ -178,10 +198,13 @@ export const LevelManager = {
 			if (weaponManager) weaponManager.projectiles = [];
 			
 			GameState.currentLevel = 1;
+			GameState.targetWorldY = -3000;
+			GameState.currentWorldY = -3000;
 			this.updateEnvironmentColor();
 			
-			camera.position.set(100, 60, 120);
-			camera.lookAt(10, 20, 0);
+			camera.fov = 55;
+			camera.updateProjectionMatrix();
+			victoryScene.activate(camera);
 		}
 		
 		document.getElementById('credits-screen').classList.remove('hidden');
@@ -212,6 +235,10 @@ export const LevelManager = {
 		
 		// Restaurar visibilidad por si venimos de la pantalla de créditos
 		if (victoryScene) victoryScene.deactivate();
+		camera.fov = 60;
+		camera.updateProjectionMatrix();
+		camera.position.set(0, 100, 280);
+		camera.lookAt(0, 100, 0);
 		airplane.mesh.visible = true;
 		sea.mesh.visible = true;
 		if (mountains) mountains.mesh.visible = true;

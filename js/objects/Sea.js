@@ -34,10 +34,27 @@ export const Sea = function () {
 		this.waves.push(this.uniqueWaves[key]);
 	}
 
+	// Variación sutil de color por triángulo para textura low-poly rica
+	const colors = new Float32Array(l * 3);
+	const baseColor = new THREE.Color(0x5a9e3e);
+	const tmpColor = new THREE.Color();
+	for (let i = 0; i < l; i += 3) {
+		const shade = 0.86 + Math.random() * 0.24;
+		tmpColor.copy(baseColor).multiplyScalar(shade);
+		for (let j = 0; j < 3; j++) {
+			const idx = (i + j) * 3;
+			colors[idx] = tmpColor.r;
+			colors[idx + 1] = tmpColor.g;
+			colors[idx + 2] = tmpColor.b;
+		}
+	}
+	geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
 	let mat = new THREE.MeshPhongMaterial({
-		color: 0x5a9e3e, // Verde césped
+		color: 0xffffff,
+		vertexColors: true,
 		flatShading: true,
-		shininess: 8,  // Brillo sutil para reflejos de luz sin costo de PBR
+		shininess: 10,
 	});
 
 	this.mesh = new THREE.Mesh(geom, mat);

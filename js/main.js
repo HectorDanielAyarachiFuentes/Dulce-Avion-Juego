@@ -6,7 +6,7 @@ window.THREE = THREE;
 THREE.ColorManagement.enabled = false;
 
 import { scene, camera, renderer, createScene } from './scene.js';
-import { createLights, ambientLight, hemisphereLight } from './lights.js';
+import { createLights, ambientLight, hemisphereLight, shadowLight, rimLight } from './lights.js';
 import { normalize } from './utils/math.js';
 import { Sea } from './objects/Sea.js';
 import { Mountains } from './objects/Mountains.js';
@@ -32,6 +32,7 @@ import { LevelManager } from './managers/LevelManager.js';
 import { UIManager } from './managers/UIManager.js';
 
 let sea, mountains, sky, airplane, lakes, forest, eagle, grass, rocks, weaponManager, enemyManager, rain, mothership, bgBattle, victoryScene, miniPlaneObj;
+const stormFogColor = new THREE.Color(0x222a33);
 
 
 function createSea() {
@@ -191,8 +192,8 @@ function updatePlane() {
 		}
 	}
 	
-	// Estelas de condensación (Contrails) desde las alas SOLO en maniobras verticales bruscas
-	if (Math.abs(diffY) > 15 && Math.random() > 0.2) {
+	// Estelas de condensación (Contrails) desde las alas en maniobras bruscas o loops
+	if ((Math.abs(diffY) > 15 || isLooping) && Math.random() > 0.2) {
 		const p = airplane.mesh.position;
 		weaponManager.spawnContrail(p.x - 5, p.y + 2, p.z + 18); // Ala derecha
 		weaponManager.spawnContrail(p.x - 5, p.y + 2, p.z - 18); // Ala izquierda
@@ -245,9 +246,9 @@ function loop() {
 			if (Math.random() < 0.1) playThunderSound();
 		} else {
 			// Volver rápido a la oscuridad
-			ambientLight.intensity += (0.2 - ambientLight.intensity) * 0.1;
-			scene.fog.color.lerp(new window.THREE.Color(0x222222), 0.1);
-			document.querySelector('.aviator').style.background = 'linear-gradient(#111111, #333333)';
+			ambientLight.intensity += (0.55 - ambientLight.intensity) * 0.1;
+			scene.fog.color.lerp(stormFogColor, 0.1);
+			document.querySelector('.aviator').style.background = 'linear-gradient(#0d1117, #2c3540)';
 		}
 	}
 
@@ -317,6 +318,7 @@ function loop() {
 			if (laser.active && laser.mesh.position.distanceTo(planePos) < 20) {
 				laser.active = false; // Destroy laser
 				GameState.energy -= 5;
+				GameState.cameraShake = Math.max(GameState.cameraShake, 4.5);
 				HUD.updateEnergy(GameState.energy);
 				weaponManager.spawnSpark(planePos.x, planePos.y, planePos.z);
 				
@@ -336,9 +338,10 @@ function loop() {
 			if (ufo.active && ufo.mesh.position.distanceTo(planePos) < 25) {
 				ufo.active = false;
 				playExplosionSound();
-				weaponManager.spawnSmoke(ufo.mesh.position.x, ufo.mesh.position.y, ufo.mesh.position.z);
+				weaponManager.spawnExplosion(ufo.mesh.position.x, ufo.mesh.position.y, ufo.mesh.position.z, 1.1);
 				
 				GameState.energy -= (ufo.type === 'kamikaze') ? 15 : 10;
+				GameState.cameraShake = Math.max(GameState.cameraShake, 7.5);
 				HUD.updateEnergy(GameState.energy);
 				weaponManager.spawnSpark(planePos.x, planePos.y, planePos.z);
 				
@@ -358,9 +361,10 @@ function loop() {
 			if (bomb.active && bomb.mesh.position.distanceTo(planePos) < 20) {
 				bomb.active = false;
 				playExplosionSound();
-				weaponManager.spawnSmoke(bomb.mesh.position.x, bomb.mesh.position.y, bomb.mesh.position.z);
+				weaponManager.spawnExplosion(bomb.mesh.position.x, bomb.mesh.position.y, bomb.mesh.position.z, 1.2);
 				
 				GameState.energy -= 15;
+				GameState.cameraShake = Math.max(GameState.cameraShake, 8.5);
 				HUD.updateEnergy(GameState.energy);
 				weaponManager.spawnSpark(planePos.x, planePos.y, planePos.z);
 				
@@ -398,7 +402,8 @@ function loop() {
 					if (ufo.hitPoints <= 0) {
 						ufo.active = false;
 						playExplosionSound();
-						weaponManager.spawnSmoke(ufo.mesh.position.x, ufo.mesh.position.y, ufo.mesh.position.z);
+						weaponManager.spawnExplosion(ufo.mesh.position.x, ufo.mesh.position.y, ufo.mesh.position.z, 1.0);
+						GameState.cameraShake = Math.max(GameState.cameraShake, 2.5);
 						
 						GameState.score += 100;
 						
@@ -481,6 +486,24 @@ function loop() {
 	// Actualizar escena de victoria
 	if (victoryScene) victoryScene.update();
 
+	// Camera juice: FOV dinámico + screen shake suave (solo durante gameplay/menú, no en escena de victoria)
+	if (GameState.gameState !== 'gameover' && GameState.gameState !== 'victory') {
+		const targetFov = GameState.gameState === 'playing' ? 60 + Math.min(4.5, GameState.gameSpeed * 450) : 60;
+		if (Math.abs(camera.fov - targetFov) > 0.05) {
+			camera.fov += (targetFov - camera.fov) * 0.08;
+			camera.updateProjectionMatrix();
+		}
+		if (GameState.cameraShake > 0.05) {
+			camera.position.x = (Math.random() - 0.5) * GameState.cameraShake;
+			camera.position.y = 100 + (Math.random() - 0.5) * GameState.cameraShake;
+			GameState.cameraShake *= 0.85;
+		} else {
+			camera.position.x += (0 - camera.position.x) * 0.2;
+			camera.position.y += (100 - camera.position.y) * 0.2;
+			GameState.cameraShake = 0;
+		}
+	}
+
 	renderer.render(scene, camera);
 	requestAnimationFrame(loop);
 }
@@ -521,7 +544,7 @@ function init() {
 	
 	// Inicializar Managers
 	InputManager.init(window.innerWidth, window.innerHeight, { camera, HUD, airplane, weaponManager });
-	LevelManager.init({ scene, camera, airplane, mothership, victoryScene, enemyManager, weaponManager, sea, mountains, lakes, forest, eagle, grass, rocks, sky, rain, bgBattle, ambientLight, hemisphereLight });
+	LevelManager.init({ scene, camera, airplane, mothership, victoryScene, enemyManager, weaponManager, sea, mountains, lakes, forest, eagle, grass, rocks, sky, rain, bgBattle, ambientLight, hemisphereLight, shadowLight, rimLight });
 	UIManager.init(airplane, mothership);
 
 	document.addEventListener('styleChanged', (e) => {

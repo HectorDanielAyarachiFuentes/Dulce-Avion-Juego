@@ -12,25 +12,26 @@ export const VictoryScene = function(parentScene) {
 	this.parentScene = parentScene;
 	
 	// === AVIONETA ESTACIONADA ===
-	// La ponemos en y=25 para que las ruedas toquen el suelo
+	// En el centro-fondo para dejar espacio al piloto (izq) y a Dulce (der)
 	this.parkedPlaneObj = new AirPlane();
 	this.parkedPlaneObj.pilot.mesh.visible = false; // Pilot is dancing outside!
 	this.parkedPlane = this.parkedPlaneObj.mesh;
-	this.parkedPlane.position.set(-20, 25, 0);
-	this.parkedPlane.rotation.y = Math.PI * 0.7;
-	this.parkedPlane.scale.setScalar(0.3); // Tamaño similar al original
+	this.parkedPlane.position.set(25, 18, -15);
+	this.parkedPlane.rotation.y = Math.PI * 0.72;
+	this.parkedPlane.scale.setScalar(0.3);
 	this.mesh.add(this.parkedPlane);
 	
-	// === PILOTO BAILANDO ===
+	// === PILOTO BAILANDO (IZQUIERDA) ===
 	this.dancer = this._createDancingPilot();
-	this.dancer.position.set(15, 20, 25);
-	this.dancer.scale.setScalar(3.0);
+	this.dancer.position.set(-12, 12, 35);
+	this.dancer.scale.setScalar(1.6);
 	this.mesh.add(this.dancer);
 	
-	// === DULCE (PERRITA) ===
+	// === DULCE (PERRITA - DERECHA) ===
 	this.dulce = this._createDog();
-	this.dulce.position.set(50, 15, -10); // Más lejos y a la derecha
-	this.dulce.scale.setScalar(2.5);
+	this.dulce.position.set(78, 10, 35);
+	this.dulce.rotation.y = -Math.PI * 0.35; // Mirando hacia la cámara/izquierda
+	this.dulce.scale.setScalar(1.6);
 	this.mesh.add(this.dulce);
 	
 	// === AVIONETA DEL BANNER VOLANDO ===
@@ -74,22 +75,25 @@ export const VictoryScene = function(parentScene) {
 	const bannerMesh = new THREE.Mesh(bannerGeom, bannerMat);
 	this.banner.add(bannerMesh);
 	
-	// Cuerdas del banner al avión
-	const ropeGeom = new THREE.CylinderGeometry(0.5, 0.5, 80, 4);
-	const ropeMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
-	const ropeL = new THREE.Mesh(ropeGeom, ropeMat);
-	ropeL.position.set(-95, 30, 0);
-	ropeL.rotation.z = 0.3;
-	this.banner.add(ropeL);
-	const ropeR = new THREE.Mesh(ropeGeom, ropeMat);
-	ropeR.position.set(95, 30, 0);
-	ropeR.rotation.z = -0.3;
-	this.banner.add(ropeR);
+	// Cuerdas del banner desde la cola del avión hasta el borde derecho del cartel
+	const ropeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
+	const addRope = (p1, p2) => {
+		const dir = new THREE.Vector3().subVectors(p2, p1);
+		const len = dir.length();
+		const geom = new THREE.CylinderGeometry(0.45, 0.45, len, 4);
+		const rope = new THREE.Mesh(geom, ropeMat);
+		rope.position.copy(p1).addScaledVector(dir, 0.5);
+		rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+		this.banner.add(rope);
+	};
+	const tailAttach = new THREE.Vector3(128, 5, 0);
+	addRope(tailAttach, new THREE.Vector3(100, 22, 0));
+	addRope(tailAttach, new THREE.Vector3(100, -22, 0));
 	
-	this.banner.position.set(-120, -20, 0);
+	this.banner.position.set(-140, -5, 0);
 	this.bannerPlane.add(this.banner);
 	
-	this.bannerPlane.position.set(-300, 100, -100);
+	this.bannerPlane.position.set(-220, 125, -120);
 	this.bannerPlane.rotation.y = 0; // Apunta hacia +X
 	this.mesh.add(this.bannerPlane);
 	
@@ -342,15 +346,78 @@ VictoryScene.prototype._createButterfly = function(color) {
 };
 
 // --- ACTIVAR ESCENA ---
-VictoryScene.prototype.activate = function() {
+VictoryScene.prototype.activate = function(camera) {
 	this.mesh.visible = true;
 	this.timer = 0;
 	this.mesh.position.set(0, 0, 0);
+
+	if (camera) {
+		this._orbitCamera = camera;
+		this._orbitTarget = new THREE.Vector3(20, 35, 10);
+		this._orbitTheta = 0;
+		this._orbitPhi = 1.38;
+		this._orbitRadius = 210;
+		this._isDragging = false;
+		this._lastPointer = { x: 0, y: 0 };
+
+		const updateCam = () => {
+			if (!this._orbitCamera) return;
+			const sinPhi = Math.sin(this._orbitPhi);
+			this._orbitCamera.position.x = this._orbitTarget.x + this._orbitRadius * sinPhi * Math.sin(this._orbitTheta);
+			this._orbitCamera.position.y = this._orbitTarget.y + this._orbitRadius * Math.cos(this._orbitPhi);
+			this._orbitCamera.position.z = this._orbitTarget.z + this._orbitRadius * sinPhi * Math.cos(this._orbitTheta);
+			this._orbitCamera.lookAt(this._orbitTarget);
+		};
+		this._updateOrbitCamera = updateCam;
+		updateCam();
+
+		document.body.classList.add('victory-orbit');
+
+		this._onPointerDown = (e) => {
+			if (e.target && e.target.closest && e.target.closest('button')) return;
+			this._isDragging = true;
+			this._lastPointer.x = e.clientX;
+			this._lastPointer.y = e.clientY;
+			document.body.classList.add('dragging');
+		};
+		this._onPointerMove = (e) => {
+			if (!this._isDragging) return;
+			const dx = e.clientX - this._lastPointer.x;
+			const dy = e.clientY - this._lastPointer.y;
+			this._lastPointer.x = e.clientX;
+			this._lastPointer.y = e.clientY;
+			this._orbitTheta -= dx * 0.008;
+			this._orbitPhi = Math.max(0.35, Math.min(1.52, this._orbitPhi - dy * 0.006));
+			updateCam();
+		};
+		this._onPointerUp = () => {
+			this._isDragging = false;
+			document.body.classList.remove('dragging');
+		};
+		this._onWheel = (e) => {
+			this._orbitRadius = Math.max(90, Math.min(360, this._orbitRadius + e.deltaY * 0.15));
+			updateCam();
+		};
+
+		window.addEventListener('pointerdown', this._onPointerDown);
+		window.addEventListener('pointermove', this._onPointerMove);
+		window.addEventListener('pointerup', this._onPointerUp);
+		window.addEventListener('wheel', this._onWheel, { passive: true });
+	}
 };
 
 // --- DESACTIVAR ESCENA ---
 VictoryScene.prototype.deactivate = function() {
 	this.mesh.visible = false;
+	document.body.classList.remove('victory-orbit', 'dragging');
+	if (this._onPointerDown) {
+		window.removeEventListener('pointerdown', this._onPointerDown);
+		window.removeEventListener('pointermove', this._onPointerMove);
+		window.removeEventListener('pointerup', this._onPointerUp);
+		window.removeEventListener('wheel', this._onWheel);
+		this._onPointerDown = null;
+	}
+	this._orbitCamera = null;
 };
 
 VictoryScene.prototype.update = function() {
@@ -363,8 +430,8 @@ VictoryScene.prototype.update = function() {
 	if (this.dancer) {
 		// Movimiento de cadera (rotación Y oscilatoria)
 		this.dancer.rotation.y = Math.sin(t * 4) * 0.4;
-		// Rebote vertical (sube y baja bailando, base Y = 20)
-		this.dancer.position.y = 20 + Math.abs(Math.sin(t * 6)) * 5;
+		// Rebote vertical (sube y baja bailando, base Y = 12)
+		this.dancer.position.y = 12 + Math.abs(Math.sin(t * 6)) * 4;
 		// Rotación del torso
 		this.dancer.rotation.z = Math.sin(t * 3) * 0.15;
 		
@@ -398,17 +465,17 @@ VictoryScene.prototype.update = function() {
 		if (this.earL) {
 			this.earL.rotation.x = -Math.sin(t * 5) * 0.2;
 		}
-		// Dulce rebota contenta (base Y = 15)
-		this.dulce.position.y = 15 + Math.abs(Math.sin(t * 8)) * 3;
+		// Dulce rebota contenta (base Y = 10)
+		this.dulce.position.y = 10 + Math.abs(Math.sin(t * 8)) * 3;
 	}
 	
 	// Avioneta del banner volando en línea recta
 	if (this.bannerPlane) {
-		this.bannerPlane.position.x += 1.5; // Vuela de izquierda a derecha
-		if (this.bannerPlane.position.x > 800) {
-			this.bannerPlane.position.x = -800;
+		this.bannerPlane.position.x += 1.2; // Vuela de izquierda a derecha
+		if (this.bannerPlane.position.x > 450) {
+			this.bannerPlane.position.x = -350;
 		}
-		this.bannerPlane.position.y = 100 + Math.sin(t * 1.5) * 10;
+		this.bannerPlane.position.y = 125 + Math.sin(t * 1.5) * 6;
 		// Su rotación.y ya está en 0 (apuntando hacia +X)
 		
 		// Animar la hélice del bannerPlaneObj

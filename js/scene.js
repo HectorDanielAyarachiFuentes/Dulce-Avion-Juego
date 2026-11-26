@@ -8,7 +8,7 @@ export function createScene() {
 	WIDTH = window.innerWidth;
 
 	scene = new THREE.Scene();
-	scene.fog = new THREE.Fog(0xf5d3b3, 400, 1800);
+	scene.fog = new THREE.Fog(0x7bc5ed, 450, 2100);
 
 	aspectRatio = WIDTH / HEIGHT;
 	fieldOfView = 60;
@@ -27,11 +27,15 @@ export function createScene() {
 
 	renderer = new THREE.WebGLRenderer({
 		alpha: true,
-		antialias: true
+		antialias: true,
+		powerPreference: 'high-performance'
 	});
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 	renderer.setSize(WIDTH, HEIGHT);
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.BasicShadowMap; // Soluciona el warning de WebGL sobre Filtering LINEAR
+	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.toneMapping = THREE.ACESFilmicToneMapping;
+	renderer.toneMappingExposure = 1.08;
 	renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
 	container = document.getElementById('world');

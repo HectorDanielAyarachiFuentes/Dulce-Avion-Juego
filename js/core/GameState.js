@@ -17,6 +17,7 @@ export const GameState = {
 	reloadTimer: 0,
 	machineGunHeat: 0,
 	isOverheated: false,
+	cameraShake: 0,
 	
 	reset: function(startLevel = 1) {
 		this.currentLevel = startLevel;
@@ -38,5 +39,6 @@ export const GameState = {
 		this.reloadTimer = 0;
 		this.machineGunHeat = 0;
 		this.isOverheated = false;
+		this.cameraShake = 0;
 	}
 };

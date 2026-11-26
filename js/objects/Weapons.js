@@ -3,9 +3,23 @@
  */
 import { Colors } from '../utils/colors.js';
 
+let sharedGeoms = null;
+function getSharedGeoms() {
+	if (!sharedGeoms) {
+		sharedGeoms = {
+			smoke: new THREE.BoxGeometry(3, 3, 3),
+			contrail: new THREE.BoxGeometry(0.9, 0.9, 0.9),
+			muzzle: new THREE.BoxGeometry(1.5, 1.5, 1.5),
+			spark: new THREE.BoxGeometry(1.6, 1.6, 1.6),
+			flash: new THREE.SphereGeometry(6, 10, 10)
+		};
+	}
+	return sharedGeoms;
+}
+
 export const SmokeParticle = function(x, y, z) {
 	this.mesh = new THREE.Mesh(
-		new THREE.BoxGeometry(3, 3, 3),
+		getSharedGeoms().smoke,
 		new THREE.MeshBasicMaterial({ color: Colors.grey, transparent: true, opacity: 0.6 })
 	);
 	// Spawn with a slight random offset
@@ -31,8 +45,8 @@ SmokeParticle.prototype.update = function() {
 
 export const ContrailParticle = function(x, y, z) {
 	this.mesh = new THREE.Mesh(
-		new THREE.BoxGeometry(0.8, 0.8, 0.8), // Más pequeño
-		new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 }) // Más transparente
+		getSharedGeoms().contrail,
+		new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 })
 	);
 	this.mesh.position.set(x, y, z);
 	this.mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
@@ -41,17 +55,17 @@ export const ContrailParticle = function(x, y, z) {
 };
 
 ContrailParticle.prototype.update = function() {
-	this.scale += 0.02; // Se expande muy sutilmente
+	this.scale += 0.03; // Se expande muy sutilmente
 	this.mesh.scale.set(this.scale, this.scale, this.scale);
-	this.life -= 0.06; // Se desvanece un poco más rápido
-	this.mesh.material.opacity = this.life;
+	this.life -= 0.055; // Se desvanece suavemente
+	this.mesh.material.opacity = Math.max(0, this.life * 0.25);
 	this.mesh.position.x -= 4; // Viento hacia atrás rápido
 	this.mesh.position.y += (Math.random() - 0.5) * 0.2; // Turbulencia más suave
 };
 
 export const MuzzleSmokeParticle = function(x, y, z) {
 	this.mesh = new THREE.Mesh(
-		new THREE.BoxGeometry(1.5, 1.5, 1.5),
+		getSharedGeoms().muzzle,
 		new THREE.MeshBasicMaterial({ color: Colors.grey, transparent: true, opacity: 0.5 })
 	);
 	this.mesh.position.set(
@@ -76,7 +90,7 @@ MuzzleSmokeParticle.prototype.update = function() {
 
 export const SparkParticle = function(x, y, z) {
 	this.mesh = new THREE.Mesh(
-		new THREE.BoxGeometry(1.5, 1.5, 1.5),
+		getSharedGeoms().spark,
 		new THREE.MeshBasicMaterial({ color: Colors.yellow, transparent: true, opacity: 1.0 })
 	);
 	this.mesh.position.set(
@@ -196,6 +210,35 @@ export const WeaponManager = function(scene) {
 		const s = new ContrailParticle(x, y, z);
 		this.scene.add(s.mesh);
 		this.particles.push(s);
+	};
+
+	this.spawnExplosion = function(x, y, z, scale = 1) {
+		const flash = {
+			mesh: new THREE.Mesh(
+				getSharedGeoms().flash,
+				new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+			),
+			scale: 0.5 * scale,
+			life: 1.0,
+			update: function() {
+				this.scale += 0.45 * scale;
+				this.mesh.scale.set(this.scale, this.scale, this.scale);
+				this.life -= 0.09;
+				this.mesh.material.opacity = Math.max(0, this.life * 0.85);
+			}
+		};
+		flash.mesh.position.set(x, y, z);
+		this.scene.add(flash.mesh);
+		this.particles.push(flash);
+
+		for (let i = 0; i < 6; i++) {
+			this.spawnSpark(
+				x + (Math.random() - 0.5) * 14 * scale,
+				y + (Math.random() - 0.5) * 14 * scale,
+				z + (Math.random() - 0.5) * 14 * scale
+			);
+		}
+		this.spawnSmoke(x, y, z);
 	};
 	
 	this.update = function() {

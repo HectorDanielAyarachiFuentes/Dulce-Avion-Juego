@@ -31,39 +31,51 @@ export const InputManager = {
 		this.screenHeight = height;
 	},
 
+	isHoveringGear: function(tx, ty) {
+		if (!this.context || !this.context.HUD || !this.context.HUD.gearMesh || !this.context.camera) return false;
+		if (!this._raycaster) this._raycaster = new window.THREE.Raycaster();
+		this._raycaster.setFromCamera({ x: tx, y: ty }, this.context.camera);
+		const intersects = this._raycaster.intersectObject(this.context.HUD.gearMesh, true);
+		return intersects.length > 0;
+	},
+
 	handleMouseMove: function(event) {
-		if (GameState.gameState !== 'playing') return;
-		let tx = -1 + (event.clientX / this.screenWidth) * 2;
-		let ty = 1 - (event.clientY / this.screenHeight) * 2;
+		if (GameState.gameState !== 'playing') {
+			document.body.classList.remove('hovering-gear');
+			return;
+		}
+		const w = window.innerWidth || this.screenWidth;
+		const h = window.innerHeight || this.screenHeight;
+		let tx = -1 + (event.clientX / w) * 2;
+		let ty = 1 - (event.clientY / h) * 2;
 		this.mousePos = { x: tx, y: ty };
+
+		if (this.isHoveringGear(tx, ty)) {
+			document.body.classList.add('hovering-gear');
+		} else {
+			document.body.classList.remove('hovering-gear');
+		}
 	},
 
 	handleMouseDown: function(event) {
 		if (GameState.gameState !== 'playing') return;
 		if (event.target.tagName === 'BUTTON' || event.target.tagName === 'SELECT' || event.target.tagName === 'INPUT') return;
 
+		const w = window.innerWidth || this.screenWidth;
+		const h = window.innerHeight || this.screenHeight;
+		const tx = -1 + (event.clientX / w) * 2;
+		const ty = 1 - (event.clientY / h) * 2;
+
+		if (this.isHoveringGear(tx, ty)) {
+			document.body.classList.remove('hovering-gear');
+			this.handleEscapeKey();
+			return;
+		}
+
 		import('../utils/audio.js').then(({ initAudio, playShootSound }) => {
 			initAudio();
 			
-			const { camera, HUD, airplane, weaponManager } = this.context;
-			
-			const tx = -1 + (event.clientX / this.screenWidth) * 2;
-			const ty = 1 - (event.clientY / this.screenHeight) * 2;
-			const raycaster = new window.THREE.Raycaster();
-			raycaster.setFromCamera({x: tx, y: ty}, camera);
-			
-			if (HUD.gearMesh) {
-				const intersects = raycaster.intersectObject(HUD.gearMesh, true);
-				if (intersects.length > 0) {
-					const settingsModal = document.getElementById('settings-modal');
-					settingsModal.classList.remove('hidden');
-					GameState.gameState = 'paused';
-					document.body.classList.remove('playing');
-					// if (typeof initPreview === 'function') initPreview(); // We will handle this in main.js
-					document.dispatchEvent(new Event('openSettings')); // Custom event
-					return;
-				}
-			}
+			const { HUD, airplane, weaponManager } = this.context;
 			
 			if (event.button === 0) { // Left click
 				if (!GameState.isOverheated) {
@@ -124,11 +136,35 @@ export const InputManager = {
 				event.preventDefault(); // Evitar scroll
 			}
 		}
+		// Escape: abre/cierra el menú de pausa o vuelve al menú desde victoria
+		if (event.code === 'Escape') {
+			this.handleEscapeKey();
+		}
 		// DEBUG: Tecla K mata al boss instantáneamente
 		if (event.code === 'KeyK' && GameState.gameState === 'playing') {
 			if (this.context && this.context.weaponManager) {
 				document.dispatchEvent(new Event('debugKillBoss'));
 			}
+		}
+	},
+
+	handleEscapeKey: function() {
+		const settingsModal = document.getElementById('settings-modal');
+		const closeSettingsBtn = document.getElementById('close-settings-btn');
+		const restartBtn = document.getElementById('restart-btn');
+
+		if (GameState.gameState === 'playing') {
+			GameState.isShootingMG = false;
+			GameState.gameState = 'paused';
+			document.body.classList.remove('playing');
+			if (settingsModal) settingsModal.classList.remove('hidden');
+			document.dispatchEvent(new Event('openSettings'));
+		} else if (GameState.gameState === 'paused') {
+			if (closeSettingsBtn) closeSettingsBtn.click();
+		} else if (settingsModal && !settingsModal.classList.contains('hidden')) {
+			settingsModal.classList.add('hidden');
+		} else if (GameState.gameState === 'gameover' || GameState.gameState === 'victory') {
+			if (restartBtn) restartBtn.click();
 		}
 	},
 

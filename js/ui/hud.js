@@ -156,6 +156,14 @@ export const HUD = {
 		hole.rotation.x = Math.PI / 2;
 		this.gearMesh.add(hole);
 
+		// Área de clic invisible más amplia para facilitar el hover/clic
+		const hitArea = new THREE.Mesh(
+			new THREE.CylinderGeometry(5.2, 5.2, 2, 12),
+			new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+		);
+		hitArea.rotation.x = Math.PI / 2;
+		this.gearMesh.add(hitArea);
+
 		camera.add(this.gearMesh);
 	},
 
@@ -257,13 +265,13 @@ export const HUD = {
 			const zDist = 100;
 			const topY = zDist * 0.57735;
 			const rightX = topY * aspectRatio;
-			
-			const scale = 0.6; // Reducir la tuerca también
+			const isHovering = document.body.classList.contains('hovering-gear');
+			const scale = 0.6 * (isHovering ? 1.18 : 1.0);
 			this.gearMesh.scale.set(scale, scale, scale);
 			
-			this.gearMesh.position.set(rightX - (5 * scale) - 3, topY - (5 * scale) - 3, -zDist);
-			// Rotarla un poco contínuamente
-			this.gearMesh.rotation.z -= 0.01;
+			this.gearMesh.position.set(rightX - (5 * 0.6) - 3, topY - (5 * 0.6) - 3, -zDist);
+			// Rotarla un poco contínuamente (más rápido al pasar el mouse)
+			this.gearMesh.rotation.z -= isHovering ? 0.06 : 0.01;
 		}
 	},
 	

@@ -64,6 +64,30 @@ export const Sky = function () {
 		this.mesh.add(c.mesh);
 	}
 
+	// === ESTRELLAS NOCTURNAS ===
+	const starCount = 450;
+	const starPositions = new Float32Array(starCount * 3);
+	for (let i = 0; i < starCount; i++) {
+		const angle = Math.random() * Math.PI * 2;
+		const radius = 3400 + Math.random() * 800;
+		starPositions[i * 3] = Math.cos(angle) * radius;
+		starPositions[i * 3 + 1] = Math.sin(angle) * radius;
+		starPositions[i * 3 + 2] = -600 - Math.random() * 1400;
+	}
+	const starGeom = new THREE.BufferGeometry();
+	starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+	const starMat = new THREE.PointsMaterial({
+		color: 0xffffff,
+		size: 14,
+		sizeAttenuation: true,
+		transparent: true,
+		opacity: 0.85,
+		fog: false
+	});
+	this.stars = new THREE.Points(starGeom, starMat);
+	this.stars.visible = false;
+	this.celestials.add(this.stars);
+
 	// === EL SOL ===
 	this.sun = new THREE.Object3D();
 	this.sun.position.set(0, 3600, -1500); // Más alejado en el fondo
@@ -74,16 +98,17 @@ export const Sky = function () {
 	haloCanvas.width = 256;
 	haloCanvas.height = 256;
 	const hCtx = haloCanvas.getContext('2d');
-	const gradient = hCtx.createRadialGradient(128, 128, 20, 128, 128, 128);
-	gradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
-	gradient.addColorStop(0.3, 'rgba(255, 220, 100, 0.4)');
-	gradient.addColorStop(1, 'rgba(255, 200, 50, 0)');
+	const gradient = hCtx.createRadialGradient(128, 128, 12, 128, 128, 128);
+	gradient.addColorStop(0, 'rgba(255, 255, 235, 0.98)');
+	gradient.addColorStop(0.22, 'rgba(255, 235, 140, 0.7)');
+	gradient.addColorStop(0.5, 'rgba(255, 195, 70, 0.28)');
+	gradient.addColorStop(1, 'rgba(255, 180, 40, 0)');
 	hCtx.fillStyle = gradient;
 	hCtx.fillRect(0, 0, 256, 256);
 	const haloTexture = new THREE.CanvasTexture(haloCanvas);
-	const haloMat = new THREE.SpriteMaterial({ map: haloTexture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+	const haloMat = new THREE.SpriteMaterial({ map: haloTexture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 	const sunHalo = new THREE.Sprite(haloMat);
-	sunHalo.scale.set(1200, 1200, 1); // Tamaño del halo
+	sunHalo.scale.set(1700, 1700, 1); // Halo más amplio y luminoso
 	this.sun.add(sunHalo);
 
 	// === LA LUNA ===
@@ -93,13 +118,16 @@ export const Sky = function () {
 
 	const loader = new GLTFLoader();
 
-	// Cargar Sol
+	// Cargar Sol (uniformemente radiante sin sombras oscuras)
 	loader.load('assets/models/astros/Sun.glb', gltf => {
 		const model = gltf.scene;
-		model.scale.set(120, 120, 120); 
+		model.scale.set(110, 110, 110);
 		model.traverse(child => {
 			if (child.isMesh) {
-				child.material.fog = false; // El sol siempre brilla
+				child.material = new THREE.MeshBasicMaterial({
+					color: 0xfff3b0,
+					fog: false
+				});
 			}
 		});
 		this.sun.add(model);
