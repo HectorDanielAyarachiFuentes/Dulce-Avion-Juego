@@ -1,13 +1,7 @@
 # Reglas del Proyecto Dulce Avión 3D
 
-## Normas de Código y Estética
-- **JSDoc Inicial**: Todo archivo JS en `js/` debe iniciar en la línea 1 con un bloque JSDoc describiendo su función.
-- **Paleta de Colores**: Emplear siempre `js/utils/colors.js`.
-- **Estado Único**: Modificar o leer variables de estado a través de `js/core/GameState.js`.
-- **Three.js & Rendimiento**: Evitar crear instancias de `Geometry` o `Material` dentro del ciclo `update()` o `gameLoop` para prevenir recolección de basura innecesaria.
-- **Documentación Viva**: Mantener actualizados `AI_GUIDE.json` y `AGENTS.md`.
-
-## Uso de GitNexus para Asistencia de Agentes
-- Consultar símbolos con `npx gitnexus context <simbolo>`.
-- Evaluar blast radius antes de refactorizar con `npx gitnexus impact <simbolo>`.
-- Detectar flujos alterados al finalizar con `npx gitnexus detect-changes`.
+- **JSDoc Inicial**: Todo archivo JS en `js/` debe iniciar en la línea 1 con un bloque JSDoc resumiendo su función y exportaciones.
+- **Paleta y Estado**: Usar `js/utils/colors.js` para colores/materiales y `js/core/GameState.js` para estado global.
+- **Rendimiento Three.js**: Evitar instanciar `Geometry` o `Material` dentro de `update()` o `gameLoop`.
+- **Token Economy**: Consultar `AI_GUIDE.json` o GitNexus (`context`/`query`) antes de leer archivos grandes; no leer ni buscar dentro de `libs/`.
+- **Documentación Viva**: Actualizar `AI_GUIDE.json` si cambia la responsabilidad de un módulo.

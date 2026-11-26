@@ -52,7 +52,10 @@
         "hud.js": "In-game HUD rendering logic (score, health, energy)."
       },
       "utils/": {
-        "audio.js": "Audio management (SFX, music).",
+        "audio.js": "Barrel module re-exporting audioContext, music, and sfx for backwards compatibility.",
+        "audioContext.js": "Shared Web Audio API context, master gains, noise buffer, and mute state.",
+        "music.js": "Procedural BSO music sequencer (7 songs) and salsa track playback.",
+        "sfx.js": "Sound effects (weapons, explosions, rescue, weather, propeller engine).",
         "colors.js": "Centralized color palette definitions.",
         "math.js": "Helper math functions."
       }
